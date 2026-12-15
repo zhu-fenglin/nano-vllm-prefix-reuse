@@ -45,13 +45,22 @@ class LLMEngine:
             prompt = self.tokenizer.encode(prompt)
         seq = Sequence(prompt, sampling_params)
         self.scheduler.add(seq)
+        return seq.seq_id
 
-    def step(self):
+    def step(self, stream=False):
         seqs, is_prefill = self.scheduler.schedule()
+        if stream:
+            seq_num_tokens_record = [seq.num_tokens for seq in seqs]
         num_tokens = sum(seq.num_scheduled_tokens for seq in seqs) if is_prefill else -len(seqs)
         token_ids = self.model_runner.call("run", seqs, is_prefill)
         self.scheduler.postprocess(seqs, token_ids, is_prefill)
-        outputs = [(seq.seq_id, seq.completion_token_ids) for seq in seqs if seq.is_finished]
+        if stream:
+            outputs = []
+            for seq, old_num_tokens in zip(seqs, seq_num_tokens_record):
+                if seq.num_tokens > old_num_tokens:
+                    outputs.append((seq.seq_id, seq.last_token))
+        else:
+            outputs = [(seq.seq_id, seq.completion_token_ids) for seq in seqs if seq.is_finished]
         return outputs, num_tokens
 
     def is_finished(self):
@@ -88,3 +97,6 @@ class LLMEngine:
         outputs = [outputs[seq_id] for seq_id in sorted(outputs.keys())]
         outputs = [{"text": self.tokenizer.decode(token_ids), "token_ids": token_ids} for token_ids in outputs]
         return outputs
+
+    def cancel_request(self, request_id):
+        return self.scheduler.cancel(request_id)

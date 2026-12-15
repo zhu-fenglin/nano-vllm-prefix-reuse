@@ -90,3 +90,17 @@ class Scheduler:
                 seq.status = SequenceStatus.FINISHED
                 self.block_manager.deallocate(seq)
                 self.running.remove(seq)
+
+
+    def cancel(self, seq_id: int) -> bool:
+        for deq in (self.waiting, self.running):
+            for seq in deq:
+                if seq.seq_id == seq_id:
+                    if seq.num_scheduled_tokens != 0:
+                        print("Can not cancel request because it is generating")
+                        return False
+                    seq.status = SequenceStatus.CANCELLED
+                    self.block_manager.deallocate(seq)
+                    deq.remove(seq)
+                    return True
+        return False
