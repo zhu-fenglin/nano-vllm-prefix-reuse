@@ -64,7 +64,7 @@ def test_cancel_running():
     assert len(scheduler.block_manager.free_block_ids) == 3
 
 def test_cancel_shared_prefix():
-    scheduler = make_case(512, 3)
+    scheduler = make_case(257, 3)
     prompt_A = list(range(256)) + [1001]
     prompt_B = list(range(256)) + [1002]
     seq_A = Sequence(prompt_A, SamplingParams(max_tokens=2, ignore_eos=True))

@@ -27,24 +27,28 @@ class Scheduler:
         num_batched_tokens = 0
 
         # prefill
+        if self.waiting:
+            batch_prefix_cache = {}
         while self.waiting and len(scheduled_seqs) < self.max_num_seqs:
+            macthed_hash = -1
             seq = self.waiting[0]
             remaining = self.max_num_batched_tokens - num_batched_tokens
             if remaining == 0:
                 break
             if not seq.block_table:
-                num_cached_blocks = self.block_manager.can_allocate(seq)
-                if num_cached_blocks == -1:
+                prefix_cache, macthed_hash = self.block_manager.plan_allocation(seq, batch_prefix_cache)
+                if prefix_cache is None:
                     break
-                num_tokens = seq.num_tokens - num_cached_blocks * self.block_size
+                num_tokens = seq.num_tokens - len(prefix_cache) * self.block_size
             else:
                 num_tokens = seq.num_tokens - seq.num_cached_tokens
             if remaining < num_tokens and scheduled_seqs:  # only allow chunked prefill for the first seq
                 break
             if not seq.block_table:
-                self.block_manager.allocate(seq, num_cached_blocks)
+                self.block_manager.allocate_from_plan(seq, prefix_cache)
             seq.num_scheduled_tokens = min(num_tokens, remaining)
             num_batched_tokens += seq.num_scheduled_tokens
+            self.block_manager.register_batch_prefix(seq, batch_prefix_cache, macthed_hash)
             if seq.num_cached_tokens + seq.num_scheduled_tokens == seq.num_tokens:
                 seq.status = SequenceStatus.RUNNING
                 self.waiting.popleft()
