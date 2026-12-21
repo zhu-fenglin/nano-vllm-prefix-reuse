@@ -75,7 +75,7 @@ class BlockManager:
     def plan_allocation(
     self,
     seq: Sequence,
-    batch_prefix_cache: dict[int, tuple[int, tuple[int, ...]]]
+    batch_prefix_cache: dict[int, tuple[int, tuple[int, ...]]] | None
     ) -> tuple[list[int] | None, int]:
         h = -1
         num_new_blocks = seq.num_blocks
@@ -91,6 +91,8 @@ class BlockManager:
                     num_new_blocks -= 1
                 macthed_hash = h
                 continue
+            if batch_prefix_cache is None:
+                break
             block_id, cache_tokens = batch_prefix_cache.get(h, (-1, None))
             if block_id != -1 and cache_tokens == tuple(token_ids):
                 prefix_cache.append(block_id)

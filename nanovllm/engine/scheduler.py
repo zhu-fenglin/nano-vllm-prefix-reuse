@@ -15,6 +15,7 @@ class Scheduler:
         self.block_manager = BlockManager(config.num_kvcache_blocks, config.kvcache_block_size)
         self.waiting: deque[Sequence] = deque()
         self.running: deque[Sequence] = deque()
+        self.enable_batch_prefix_reuse = config.enable_batch_prefix_reuse
 
     def is_finished(self):
         return not self.waiting and not self.running
@@ -28,7 +29,7 @@ class Scheduler:
 
         # prefill
         if self.waiting:
-            batch_prefix_cache = {}
+            batch_prefix_cache = ({} if self.enable_batch_prefix_reuse else None)
         while self.waiting and len(scheduled_seqs) < self.max_num_seqs:
             macthed_hash = -1
             seq = self.waiting[0]
@@ -48,7 +49,8 @@ class Scheduler:
                 self.block_manager.allocate_from_plan(seq, prefix_cache)
             seq.num_scheduled_tokens = min(num_tokens, remaining)
             num_batched_tokens += seq.num_scheduled_tokens
-            self.block_manager.register_batch_prefix(seq, batch_prefix_cache, macthed_hash)
+            if batch_prefix_cache is not None:
+                self.block_manager.register_batch_prefix(seq, batch_prefix_cache, macthed_hash)
             if seq.num_cached_tokens + seq.num_scheduled_tokens == seq.num_tokens:
                 seq.status = SequenceStatus.RUNNING
                 self.waiting.popleft()

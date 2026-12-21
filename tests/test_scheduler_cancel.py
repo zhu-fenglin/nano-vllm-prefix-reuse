@@ -5,13 +5,14 @@ from nanovllm.engine.scheduler import Scheduler
 from nanovllm.engine.sequence import Sequence, SequenceStatus
 from nanovllm.sampling_params import SamplingParams
 
-def make_case(budget, num_kvcache_blocks):
+def make_case(budget, num_kvcache_blocks, *, enable_batch_prefix_reuse=True):
     config = SimpleNamespace(
         max_num_seqs=2,
         max_num_batched_tokens=budget,
         kvcache_block_size=256,
         num_kvcache_blocks=num_kvcache_blocks,
         eos=-1,
+        enable_batch_prefix_reuse=enable_batch_prefix_reuse,
     )
     return Scheduler(config)
 
@@ -64,7 +65,7 @@ def test_cancel_running():
     assert len(scheduler.block_manager.free_block_ids) == 3
 
 def test_cancel_shared_prefix():
-    scheduler = make_case(257, 3)
+    scheduler = make_case(257, 3, enable_batch_prefix_reuse=False)
     prompt_A = list(range(256)) + [1001]
     prompt_B = list(range(256)) + [1002]
     seq_A = Sequence(prompt_A, SamplingParams(max_tokens=2, ignore_eos=True))
