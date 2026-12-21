@@ -80,7 +80,7 @@ class BlockManager:
         h = -1
         num_new_blocks = seq.num_blocks
         prefix_cache = []
-        macthed_hash = -1
+        matched_hash = -1
         for i in range(seq.num_blocks - 1):
             token_ids = seq.block(i)
             h = self.compute_hash(token_ids, h)
@@ -89,7 +89,7 @@ class BlockManager:
                 prefix_cache.append(block_id)
                 if self.blocks[block_id].ref_count > 0:
                     num_new_blocks -= 1
-                macthed_hash = h
+                matched_hash = h
                 continue
             if batch_prefix_cache is None:
                 break
@@ -97,12 +97,12 @@ class BlockManager:
             if block_id != -1 and cache_tokens == tuple(token_ids):
                 prefix_cache.append(block_id)
                 num_new_blocks -= 1
-                macthed_hash = h
+                matched_hash = h
                 continue
             break
         if len(self.free_block_ids) < num_new_blocks:
             return (None, -1)
-        return (prefix_cache, macthed_hash)
+        return (prefix_cache, matched_hash)
 
     def allocate(self, seq: Sequence, num_cached_blocks: int):
         assert not seq.block_table
@@ -153,7 +153,7 @@ class BlockManager:
     self,
     seq: Sequence,
     batch_prefix_cache: dict[int, tuple[int, tuple[int, ...]]],
-    macthed_hash = -1
+    matched_hash = -1
     ) -> None:
         start = seq.num_cached_tokens // self.block_size
         end = (seq.num_cached_tokens + seq.num_scheduled_tokens) // self.block_size
@@ -162,7 +162,7 @@ class BlockManager:
             if self.blocks[seq.block_table[start - 1]].hash != -1:
                 h = self.blocks[seq.block_table[start - 1]].hash
             else:
-                h = macthed_hash
+                h = matched_hash
         else:
             h = -1
         for i in range(start, end):

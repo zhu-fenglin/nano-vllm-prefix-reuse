@@ -31,13 +31,13 @@ class Scheduler:
         if self.waiting:
             batch_prefix_cache = ({} if self.enable_batch_prefix_reuse else None)
         while self.waiting and len(scheduled_seqs) < self.max_num_seqs:
-            macthed_hash = -1
+            matched_hash = -1
             seq = self.waiting[0]
             remaining = self.max_num_batched_tokens - num_batched_tokens
             if remaining == 0:
                 break
             if not seq.block_table:
-                prefix_cache, macthed_hash = self.block_manager.plan_allocation(seq, batch_prefix_cache)
+                prefix_cache, matched_hash = self.block_manager.plan_allocation(seq, batch_prefix_cache)
                 if prefix_cache is None:
                     break
                 num_tokens = seq.num_tokens - len(prefix_cache) * self.block_size
@@ -50,7 +50,7 @@ class Scheduler:
             seq.num_scheduled_tokens = min(num_tokens, remaining)
             num_batched_tokens += seq.num_scheduled_tokens
             if batch_prefix_cache is not None:
-                self.block_manager.register_batch_prefix(seq, batch_prefix_cache, macthed_hash)
+                self.block_manager.register_batch_prefix(seq, batch_prefix_cache, matched_hash)
             if seq.num_cached_tokens + seq.num_scheduled_tokens == seq.num_tokens:
                 seq.status = SequenceStatus.RUNNING
                 self.waiting.popleft()
